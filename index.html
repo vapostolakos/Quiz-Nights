@@ -1106,12 +1106,24 @@
             border-radius: 18px;
             line-height: 1.2;
         }
-        .launch-card-solo { color: #f0f9ff; background: linear-gradient(145deg, #075985, #12324b); border-color: #307ba3; }
-        .launch-card-duel { color: #ecfdf5; background: linear-gradient(145deg, #065f46, #12362f); border-color: #29876d; }
+        .launch-card-solo {
+            color: #f0f9ff;
+            background:
+                radial-gradient(ellipse at 86% 0%, rgba(143, 186, 255, 0.16), transparent 64%),
+                linear-gradient(132deg, #174a9e 0%, #4434a5 52%, #6a2591 100%);
+            border-color: #716cde;
+        }
+        .launch-card-duel {
+            color: #ecfdf5;
+            background:
+                radial-gradient(ellipse at 86% 0%, rgba(135, 221, 201, 0.13), transparent 64%),
+                linear-gradient(132deg, #104766 0%, #055b51 52%, #175e41 100%);
+            border-color: #3b947c;
+        }
         .launch-card-solo[aria-expanded="true"] { border-color: #7dd3fc; }
         .launch-card strong { font-size: clamp(1rem, 3.2vw, 1.4rem); }
         .launch-card-tag { font-size: .68rem; letter-spacing: .11em; font-weight: 800; }
-        .launch-card-copy { color: #d3e2ec; font-size: .84rem; font-weight: 500; }
+        .launch-card-copy { color: #e5eff8; font-size: .84rem; font-weight: 500; }
         .launch-solo-panel {
             margin: .85rem 0 0;
             padding: 1rem;
@@ -1127,7 +1139,34 @@
             gap: .65rem;
         }
         #manual-player-fields input { min-width: 0; margin-bottom: 0; }
-        .launch-solo-panel .start-mode-actions button { background: #075985; }
+        .solo-mode-tabs {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: .3rem;
+            margin-top: .85rem;
+            padding: .23rem;
+            background: #0a1626;
+            border: 1px solid #304860;
+            border-radius: 12px;
+        }
+        .solo-mode-tabs button {
+            padding: .66rem .2rem;
+            min-width: 0;
+            min-height: 44px;
+            font-size: clamp(.74rem, 3.2vw, .96rem);
+            border-radius: 8px;
+            background: transparent;
+            color: #c3d6e8;
+        }
+        .solo-mode-tabs button[aria-selected="true"] { background: #284565; color: #fff; }
+        .solo-mode-panel {
+            padding-top: .7rem;
+            display: grid;
+            gap: .6rem;
+        }
+        .solo-mode-panel[hidden] { display: none; }
+        .solo-mode-panel p { color: #cbd5e1; font-size: .88rem; line-height: 1.4; }
+        .solo-mode-panel button { background: #075985; min-height: 44px; }
         .launch-secondary {
             margin: 1.1rem 0 .45rem;
             border-top: 1px solid #25384a;
@@ -1200,9 +1239,22 @@
                 <input type="text" id="fname" aria-label="Όνομα" placeholder="Όνομα" autocomplete="given-name">
                 <input type="text" id="lname" aria-label="Επώνυμο" placeholder="Επώνυμο" autocomplete="family-name">
             </div>
-            <div class="start-mode-actions" aria-label="Επιλογές ατομικού παιχνιδιού">
-                <button type="button" onclick="startQuiz('knowledge')">Γνώσεις</button>
-                <button type="button" onclick="startQuiz('image')">Σημαίες Κρατών και Υπερήρωες</button>
+            <div class="solo-mode-tabs" role="tablist" aria-label="Επιλογή ατομικού παιχνιδιού" onkeydown="handleSoloModeKeys(event)">
+                <button type="button" id="solo-tab-knowledge" role="tab" aria-selected="true" aria-controls="solo-mode-knowledge" onclick="selectSoloMode('knowledge')">Γνώσεις</button>
+                <button type="button" id="solo-tab-flags" role="tab" aria-selected="false" aria-controls="solo-mode-flags" tabindex="-1" onclick="selectSoloMode('flags')">Σημαίες</button>
+                <button type="button" id="solo-tab-heroes" role="tab" aria-selected="false" aria-controls="solo-mode-heroes" tabindex="-1" onclick="selectSoloMode('heroes')">Υπερήρωες</button>
+            </div>
+            <div class="solo-mode-panel" id="solo-mode-knowledge" role="tabpanel" aria-labelledby="solo-tab-knowledge">
+                <p>Δέκα ερωτήσεις γενικών γνώσεων.</p>
+                <button type="button" onclick="startQuiz('knowledge')">Έναρξη: Γνώσεις</button>
+            </div>
+            <div class="solo-mode-panel" id="solo-mode-flags" role="tabpanel" aria-labelledby="solo-tab-flags" hidden>
+                <p>Αναγνώρισε τη σημαία, τη χώρα ή την πρωτεύουσα.</p>
+                <button type="button" onclick="startQuiz('flags')">Έναρξη: Σημαίες</button>
+            </div>
+            <div class="solo-mode-panel" id="solo-mode-heroes" role="tabpanel" aria-labelledby="solo-tab-heroes" hidden>
+                <p>Βρες τον υπερήρωα από την εικόνα ή το σύμβολό του.</p>
+                <button type="button" onclick="startQuiz('heroes')">Έναρξη: Υπερήρωες</button>
             </div>
         </section>
 
@@ -1304,7 +1356,7 @@
     <div id="scr-quiz" class="hidden">
         <div class="quiz-header">
             <span id="user-display"></span>
-            <span>Ερώτηση <span id="q-num">1</span>/<span id="q-total"></span> · <span id="score-display">0</span> πόντοι</span>
+            <span><strong id="active-quiz-mode">Γνώσεις</strong> · Ερώτηση <span id="q-num">1</span>/<span id="q-total"></span> · <span id="score-display">0</span> πόντοι</span>
         </div>
 
         <div class="timer-info">
@@ -1446,9 +1498,15 @@ const QUESTION_HISTORY_KEY = 'quiz12_recent_question_history';
 const QUESTION_CYCLE_QUEUE_KEY = 'quiz12_question_cycle_queue';
 const QUESTION_MEMORY_RECENT_LIMIT = 40;
 const QUIZ_MODE_LABELS = {
-    knowledge: 'Quiz Γνώσεων',
-    image: 'Quiz με Σημαίες Κρατών και Υπερήρωες'
+    knowledge: 'Γνώσεις',
+    flags: 'Σημαίες',
+    heroes: 'Υπερήρωες'
 };
+const SOLO_QUIZ_MODES = Object.keys(QUIZ_MODE_LABELS);
+
+function normalizeSoloQuizMode(mode) {
+    return SOLO_QUIZ_MODES.includes(mode) ? mode : 'knowledge';
+}
 const QUESTION_IMAGE_ALIASES = {
     'assets/images/questions/flags/japan.svg': 'assets/images/questions/flags/Flag_of_Japan.svg.png',
     'assets/images/questions/flags/france.svg': 'assets/images/questions/flags/download.jpg',
@@ -2221,19 +2279,19 @@ function getQuizNationalFlagCode(value) {
     return local ? IMAGE_QUIZ_LOCAL_FLAG_CODES[local[1]] || '' : '';
 }
 
-function isQuizFlagOrHeroQuestion(question) {
-    // All shown images must be in scope, including distractors.
+function getSoloVisualQuizMode(question) {
+    // Classify all shown images, including any visual distractors.
     const image = question.img || question.image || question.imageUrl;
     const imageOptions = question.optionType === 'image';
     if (imageOptions && (!Array.isArray(question.o) || !question.o.length ||
-        !question.o.every(option => getQuizNationalFlagCode(option)))) return false;
-    if (!image) return imageOptions;
+        !question.o.every(option => getQuizNationalFlagCode(option)))) return '';
+    if (!image) return imageOptions ? 'flags' : '';
     if (getQuizNationalFlagCode(image)) {
-        return normalizeQuizPrompt(question.o?.[question.a]) !== 'brazilian';
+        return normalizeQuizPrompt(question.o?.[question.a]) !== 'brazilian' ? 'flags' : '';
     }
     const hero = quizImagePath(image).match(/^(?:\.\/|\/)?assets\/images\/questions\/heroes\/([^/]+)$/);
-    return Boolean(hero && IMAGE_QUIZ_SUPERHERO_ASSETS[hero[1]] &&
-        normalizeQuizPrompt(question.o?.[question.a]) === IMAGE_QUIZ_SUPERHERO_ASSETS[hero[1]]);
+    return !imageOptions && hero && IMAGE_QUIZ_SUPERHERO_ASSETS[hero[1]] &&
+        normalizeQuizPrompt(question.o?.[question.a]) === IMAGE_QUIZ_SUPERHERO_ASSETS[hero[1]] ? 'heroes' : '';
 }
 
 function questionHasImageContent(question) {
@@ -2346,7 +2404,7 @@ function buildQuestionSelection(questionMap, count, mode = currentQuizMode) {
     let validSeenIds = normalizeQuestionIdList(memory.seenIds, questionMap);
 
     if (allIds.length && validSeenIds.length >= allIds.length) {
-        validSeenIds = mode === 'image' ? [] : validRecentIds.slice(-Math.max(count * 3, QUESTION_MEMORY_RECENT_LIMIT));
+        validSeenIds = mode === 'knowledge' ? validRecentIds.slice(-Math.max(count * 3, QUESTION_MEMORY_RECENT_LIMIT)) : [];
     }
 
     const seenSet = new Set(validSeenIds);
@@ -2399,10 +2457,10 @@ function buildQuestionSelection(questionMap, count, mode = currentQuizMode) {
 }
 
 function filterQuestionMapByMode(questionMap, mode = currentQuizMode) {
-    const normalizedMode = mode === 'image' ? 'image' : 'knowledge';
+    const normalizedMode = normalizeSoloQuizMode(mode);
     return new Map(Array.from(questionMap.entries()).filter(([, question]) => {
         const hasImage = questionHasImageContent(question);
-        return normalizedMode === 'image' ? hasImage && isQuizFlagOrHeroQuestion(question) : !hasImage;
+        return normalizedMode === 'knowledge' ? !hasImage : hasImage && getSoloVisualQuizMode(question) === normalizedMode;
     }));
 }
 
@@ -2415,7 +2473,7 @@ function persistModeQuestionMemory(questionMap, seenIds, recentIds) {
 }
 
 function initializeQuestionSet(mode = currentQuizMode) {
-    currentQuizMode = mode === 'image' ? 'image' : 'knowledge';
+    currentQuizMode = normalizeSoloQuizMode(mode);
     const questionMap = filterQuestionMapByMode(getUniqueQuestionMap(), currentQuizMode);
     const allIds = Array.from(questionMap.keys());
     const { selectedIds, updatedSeenIds, updatedRecentIds } = buildQuestionSelection(questionMap, QUESTIONS_PER_GAME, currentQuizMode);
@@ -2426,7 +2484,7 @@ function initializeQuestionSet(mode = currentQuizMode) {
         .map(shuffleQuestionOptions);
 
     const reserveIds = shuffleArray(allIds.filter(id => !selectedIds.includes(id)));
-    if (currentQuizMode === 'image') {
+    if (currentQuizMode !== 'knowledge') {
         const seen = new Set(updatedSeenIds);
         reserveIds.sort((a, b) => Number(seen.has(a)) - Number(seen.has(b)));
     }
@@ -3065,6 +3123,32 @@ function toggleSoloLauncher() {
     trigger.setAttribute('aria-expanded', String(!panel.hidden));
 }
 
+function selectSoloMode(mode, moveFocus = false) {
+    const active = normalizeSoloQuizMode(mode);
+    SOLO_QUIZ_MODES.forEach(id => {
+        const tab = document.getElementById('solo-tab-' + id);
+        const panel = document.getElementById('solo-mode-' + id);
+        const selected = id === active;
+        tab.setAttribute('aria-selected', String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+        panel.hidden = !selected;
+        if (selected && moveFocus) tab.focus();
+    });
+}
+
+function handleSoloModeKeys(event) {
+    const i = SOLO_QUIZ_MODES.indexOf(event.target.id.replace(/^solo-tab-/, ''));
+    if (i < 0) return;
+    let next;
+    if (event.key === 'ArrowLeft') next = (i - 1 + SOLO_QUIZ_MODES.length) % SOLO_QUIZ_MODES.length;
+    else if (event.key === 'ArrowRight') next = (i + 1) % SOLO_QUIZ_MODES.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = SOLO_QUIZ_MODES.length - 1;
+    else return;
+    event.preventDefault();
+    selectSoloMode(SOLO_QUIZ_MODES[next], true);
+}
+
 function updateTimerDisplay() {
     const t = Math.ceil(timeLeft);
     document.getElementById('timer-bar').style.width = (timeLeft / QUESTION_TIME * 100) + '%';
@@ -3077,12 +3161,10 @@ function startQuiz(mode = 'knowledge') {
     const l = (currentAuthProfile?.lastName || document.getElementById('lname').value).trim();
     if (f.length < 2 || l.length < 2) { alert('Συμπλήρωσε τα στοιχεία σου.'); return; }
     if (!QUESTION_POOL.length) { alert('Δεν υπάρχουν διαθέσιμες ερωτήσεις για το quiz.'); return; }
-    const normalizedMode = mode === 'image' ? 'image' : 'knowledge';
+    const normalizedMode = normalizeSoloQuizMode(mode);
     const availableQuestionCount = filterQuestionMapByMode(getUniqueQuestionMap(), normalizedMode).size;
     if (!availableQuestionCount) {
-        alert(normalizedMode === 'image'
-            ? 'Δεν υπάρχουν διαθέσιμες ερωτήσεις με εικόνες.'
-            : 'Δεν υπάρχουν διαθέσιμες ερωτήσεις γνώσεων.');
+        alert('Δεν υπάρχουν διαθέσιμες ερωτήσεις για: ' + QUIZ_MODE_LABELS[normalizedMode] + '.');
         return;
     }
     resetQuizState(normalizedMode);
@@ -3105,6 +3187,7 @@ function startQuiz(mode = 'knowledge') {
             </div>
         </div>
     `;
+    document.getElementById('active-quiz-mode').textContent = QUIZ_MODE_LABELS[currentQuizMode];
     document.getElementById('q-total').textContent = questions.length;
     document.getElementById('score-display').textContent = '0';
     startBackgroundMusic();
@@ -3390,7 +3473,7 @@ function useSwapQuestion() {
     if (!nextQuestion) return;
 
     questions[cur] = nextQuestion;
-    if (currentQuizMode === 'image') {
+    if (currentQuizMode !== 'knowledge') {
         const pool = filterQuestionMapByMode(getUniqueQuestionMap(), currentQuizMode);
         const memory = getPlayerQuestionMemory();
         const id = getQuestionId(nextQuestion);
