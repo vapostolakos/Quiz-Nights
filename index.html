@@ -1175,7 +1175,7 @@
         </div>
         <div class="start-mode-actions">
             <button onclick="startQuiz('knowledge')">Έναρξη Quiz Γνώσεων</button>
-            <button onclick="startQuiz('image')">Έναρξη Quiz με Εικόνες</button>
+            <button onclick="startQuiz('image')">Έναρξη Quiz με Σημαίες Κρατών και Υπερήρωες</button>
         </div>
         <div class="top-actions" style="margin-top:10px;">
             <button class="secondary duel-btn" onclick="openDuelMode()">Μονομαχία / Room</button>
@@ -1378,7 +1378,7 @@ const QUESTION_CYCLE_QUEUE_KEY = 'quiz12_question_cycle_queue';
 const QUESTION_MEMORY_RECENT_LIMIT = 40;
 const QUIZ_MODE_LABELS = {
     knowledge: 'Quiz Γνώσεων',
-    image: 'Quiz με Εικόνες'
+    image: 'Quiz με Σημαίες Κρατών και Υπερήρωες'
 };
 const QUESTION_IMAGE_ALIASES = {
     'assets/images/questions/flags/japan.svg': 'assets/images/questions/flags/Flag_of_Japan.svg.png',
@@ -2098,8 +2098,73 @@ function getQuestionOptionDisplayText(question, option) {
     return normalized.text;
 }
 
+function normalizeQuizPrompt(value) {
+    return String(value || '').normalize('NFD').toLowerCase().replace(/\p{M}/gu, '')
+        .replace(/ς/g, 'σ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
 function getQuestionId(question) {
-    return question?.id || question?.q || JSON.stringify(question);
+    if (!question) return '';
+    const explicit = String(question.id || '').trim();
+    if (explicit) return explicit;
+    const prompt = String(question.q || '').trim();
+    if (!prompt || !questionHasImageContent(question)) return question.id || question.q || JSON.stringify(question);
+    // Many flags and maps share exactly the same prompt. Keep their IDs distinct
+    // and stable when the options are shuffled.
+    const image = String(question.img || question.image || question.imageUrl || '').trim();
+    const correct = question.o?.[question.a];
+    const visualAnswer = typeof correct === 'string' ? correct : (correct?.src || correct?.img || correct?.image || correct?.label || '');
+    return `image:${JSON.stringify([prompt, image, image ? '' : visualAnswer])}`;
+}
+
+// Quiz definition: UN member and non-member observer state flags.
+const IMAGE_QUIZ_NATIONAL_FLAG_CODES = new Set('ad ae af ag al am ao ar at au az ba bb bd be bf bg bh bi bj bn bo br bs bt bw by bz ca cd cf cg ch ci cl cm cn co cr cu cv cy cz de dj dk dm do dz ec ee eg er es et fi fj fm fr ga gb gd ge gh gm gn gq gr gt gw gy hn hr ht hu id ie il in iq ir is it jm jo jp ke kg kh ki km kn kp kr kw kz la lb lc li lk lr ls lt lu lv ly ma mc md me mg mh mk ml mm mn mr mt mu mv mw mx my mz na ne ng ni nl no np nr nz om pa pe pg ph pk pl ps pt pw py qa ro rs ru rw sa sb sc sd se sg si sk sl sm sn so sr ss st sv sy sz td tg th tj tl tm tn to tr tt tv tz ua ug us uy uz va vc ve vn vu ws ye za zm zw'.split(' '));
+const IMAGE_QUIZ_LOCAL_FLAG_CODES = {
+    'japan.svg': 'jp', 'flag_of_japan.svg.png': 'jp',
+    'france.svg': 'fr', 'download.jpg': 'fr',
+    'italy.svg': 'it', 'italy-flag-wallpaper_1024x1024.jpg': 'it',
+    'germany.svg': 'de', 'flag_of_germany.svg.webp': 'de',
+    'greece.svg': 'gr', 'flag-greece.webp': 'gr',
+    'brazil.svg': 'br', 'brazilian-flag-waving-stockcake.webp': 'br'
+};
+const IMAGE_QUIZ_SUPERHERO_ASSETS = {
+    'bat-emblem.svg': 'batman', 'bat-emblem.jpg': 'batman',
+    'spider-emblem.svg': 'spider man', 'spider-emblem.jpg': 'spider man',
+    'captain_america_shield.jpg': 'captain america',
+    'hammer-icon.svg': 'thor', 'hammer-icon.jpg': 'thor',
+    'lantern-ring.svg': 'green lantern', 'lantern-ring.jpg': 'green lantern',
+    'doctor-strange.jpg': 'doctor strange', 'wonder-woman.jpg': 'wonder woman',
+    'doctor-fate.jpg': 'doctor fate', 'captain-marvel.jpg': 'captain marvel',
+    'deadpool.jpg': 'deadpool', 'jean-grey.jpg': 'jean grey',
+    'black-panther.jpg': 'black panther', 'doctor-manhattan.jpg': 'doctor manhattan'
+};
+
+function quizImagePath(value) {
+    const image = typeof value === 'string' ? value : (value?.src || value?.img || value?.image || '');
+    return String(image).trim().replace(/\\/g, '/').split(/[?#]/, 1)[0].toLowerCase();
+}
+
+function getQuizNationalFlagCode(value) {
+    const path = quizImagePath(value);
+    const cdn = path.match(/^(?:https?:)?\/\/(?:www\.)?flagcdn\.com\/(?:[a-z0-9]+\/)?([a-z]{2})\.(?:png|svg|webp)$/);
+    if (cdn) return IMAGE_QUIZ_NATIONAL_FLAG_CODES.has(cdn[1]) ? cdn[1] : '';
+    const local = path.match(/^(?:\.\/|\/)?assets\/images\/questions\/flags\/([^/]+)$/);
+    return local ? IMAGE_QUIZ_LOCAL_FLAG_CODES[local[1]] || '' : '';
+}
+
+function isQuizFlagOrHeroQuestion(question) {
+    // All shown images must be in scope, including distractors.
+    const image = question.img || question.image || question.imageUrl;
+    const imageOptions = question.optionType === 'image';
+    if (imageOptions && (!Array.isArray(question.o) || !question.o.length ||
+        !question.o.every(option => getQuizNationalFlagCode(option)))) return false;
+    if (!image) return imageOptions;
+    if (getQuizNationalFlagCode(image)) {
+        return normalizeQuizPrompt(question.o?.[question.a]) !== 'brazilian';
+    }
+    const hero = quizImagePath(image).match(/^(?:\.\/|\/)?assets\/images\/questions\/heroes\/([^/]+)$/);
+    return Boolean(hero && IMAGE_QUIZ_SUPERHERO_ASSETS[hero[1]] &&
+        normalizeQuizPrompt(question.o?.[question.a]) === IMAGE_QUIZ_SUPERHERO_ASSETS[hero[1]]);
 }
 
 function questionHasImageContent(question) {
@@ -2205,14 +2270,14 @@ async function persistQuestionMemory(seenIds, recentIds) {
     saveGuestQuestionMemory(nextSeenIds, nextRecentIds);
 }
 
-function buildQuestionSelection(questionMap, count) {
+function buildQuestionSelection(questionMap, count, mode = currentQuizMode) {
     const allIds = Array.from(questionMap.keys());
     const memory = getPlayerQuestionMemory();
     const validRecentIds = normalizeQuestionIdList(memory.recentIds, questionMap);
     let validSeenIds = normalizeQuestionIdList(memory.seenIds, questionMap);
 
     if (allIds.length && validSeenIds.length >= allIds.length) {
-        validSeenIds = validRecentIds.slice(-Math.max(count * 3, QUESTION_MEMORY_RECENT_LIMIT));
+        validSeenIds = mode === 'image' ? [] : validRecentIds.slice(-Math.max(count * 3, QUESTION_MEMORY_RECENT_LIMIT));
     }
 
     const seenSet = new Set(validSeenIds);
@@ -2268,27 +2333,37 @@ function filterQuestionMapByMode(questionMap, mode = currentQuizMode) {
     const normalizedMode = mode === 'image' ? 'image' : 'knowledge';
     return new Map(Array.from(questionMap.entries()).filter(([, question]) => {
         const hasImage = questionHasImageContent(question);
-        return normalizedMode === 'image' ? hasImage : !hasImage;
+        return normalizedMode === 'image' ? hasImage && isQuizFlagOrHeroQuestion(question) : !hasImage;
     }));
+}
+
+function persistModeQuestionMemory(questionMap, seenIds, recentIds) {
+    const memory = getPlayerQuestionMemory();
+    // Keep progress in other modes and IDs known only to Quiz Duel.
+    const otherSeen = memory.seenIds.filter(id => !questionMap.has(id));
+    const otherRecent = memory.recentIds.filter(id => !questionMap.has(id));
+    return persistQuestionMemory(mergeQuestionIds(otherSeen, seenIds), mergeQuestionIds(otherRecent, recentIds));
 }
 
 function initializeQuestionSet(mode = currentQuizMode) {
     currentQuizMode = mode === 'image' ? 'image' : 'knowledge';
     const questionMap = filterQuestionMapByMode(getUniqueQuestionMap(), currentQuizMode);
     const allIds = Array.from(questionMap.keys());
-    const { selectedIds, updatedSeenIds, updatedRecentIds } = buildQuestionSelection(questionMap, QUESTIONS_PER_GAME);
+    const { selectedIds, updatedSeenIds, updatedRecentIds } = buildQuestionSelection(questionMap, QUESTIONS_PER_GAME, currentQuizMode);
 
     questions = selectedIds
         .map(id => questionMap.get(id))
         .filter(Boolean)
         .map(shuffleQuestionOptions);
 
-    reserveQuestions = shuffleArray(allIds.filter(id => !selectedIds.includes(id)))
-        .map(id => questionMap.get(id))
-        .filter(Boolean)
-        .map(shuffleQuestionOptions);
+    const reserveIds = shuffleArray(allIds.filter(id => !selectedIds.includes(id)));
+    if (currentQuizMode === 'image') {
+        const seen = new Set(updatedSeenIds);
+        reserveIds.sort((a, b) => Number(seen.has(a)) - Number(seen.has(b)));
+    }
+    reserveQuestions = reserveIds.map(id => questionMap.get(id)).filter(Boolean).map(shuffleQuestionOptions);
 
-    persistQuestionMemory(updatedSeenIds, updatedRecentIds);
+    persistModeQuestionMemory(questionMap, updatedSeenIds, updatedRecentIds);
 }
 
 function getCurrentQuestionPoints() {
@@ -3253,6 +3328,14 @@ function useSwapQuestion() {
     if (!nextQuestion) return;
 
     questions[cur] = nextQuestion;
+    if (currentQuizMode === 'image') {
+        const pool = filterQuestionMapByMode(getUniqueQuestionMap(), currentQuizMode);
+        const memory = getPlayerQuestionMemory();
+        const id = getQuestionId(nextQuestion);
+        const seen = normalizeQuestionIdList(memory.seenIds, pool);
+        const recent = normalizeQuestionIdList(memory.recentIds, pool).filter(previous => previous !== id);
+        persistModeQuestionMemory(pool, mergeQuestionIds(seen, [id]), mergeQuestionIds(recent, [id], QUESTION_MEMORY_RECENT_LIMIT));
+    }
     document.getElementById('btn-swap').disabled = true;
     loadQuestion();
 }
